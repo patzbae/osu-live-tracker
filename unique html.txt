@@ -1,0 +1,144 @@
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: #121216;
+    color: #e8e8f0;
+    padding: 12px;
+    font-size: 12px;
+    overflow-x: hidden;
+  }
+  .header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 10px;
+  }
+  .user-row { display: flex; align-items: center; gap: 10px; }
+  .avatar {
+    width: 42px; height: 42px; border-radius: 50%;
+    border: 2px solid #ff66aa; object-fit: cover; background: #1c1c21;
+  }
+  .username { font-size: 15px; font-weight: 700; }
+  .ranks { font-size: 11px; color: #ff66aa; font-weight: 600; }
+  .ranks span { color: #7a9fff; margin-left: 6px; }
+  .badge {
+    font-size: 9px; font-weight: 700; padding: 3px 8px;
+    border-radius: 12px; background: rgba(76,221,122,0.15); color: #4cdd7a;
+  }
+  .badge.offline { background: rgba(255,85,85,0.15); color: #ff5555; }
+  .stats {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+    margin-bottom: 10px;
+  }
+  .stat-box {
+    background: #1a1a20; border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 8px; padding: 7px 8px; text-align: center;
+  }
+  .stat-label { font-size: 9px; color: #8888aa; text-transform: uppercase; }
+  .stat-val { font-size: 13px; font-weight: 700; margin-top: 2px; }
+  .stat-val.pink { color: #ff66aa; }
+  .recent-title {
+    font-size: 10px; font-weight: 600; color: #8888aa;
+    text-transform: uppercase; margin-bottom: 6px;
+  }
+  .play-list { display: flex; flex-direction: column; gap: 5px; }
+  .play-item {
+    display: flex; align-items: center; justify-content: space-between;
+    background: #1a1a20; border-radius: 6px; padding: 6px 8px;
+    border-left: 3px solid #ff66aa;
+  }
+  .play-grade { font-weight: 900; font-size: 14px; width: 26px; text-align: center; }
+  .play-map { flex: 1; min-width: 0; padding: 0 8px; }
+  .play-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .play-diff { font-size: 10px; color: #8888aa; }
+  .play-right { text-align: right; white-space: nowrap; }
+  .play-pp { font-weight: 700; color: #ff66aa; }
+  .play-acc { font-size: 10px; color: #aaaacc; }
+</style>
+
+<div class="header">
+  <div class="user-row">
+    <img id="wAvatar" class="avatar" src="" alt="" />
+    <div>
+      <div id="wName" class="username">Memuat...</div>
+      <div id="wRank" class="ranks">#— <span>#—</span></div>
+    </div>
+  </div>
+  <div id="wStatus" class="badge">LIVE</div>
+</div>
+
+<div class="stats">
+  <div class="stat-box">
+    <div class="stat-label">PP</div>
+    <div id="wPP" class="stat-val pink">—</div>
+  </div>
+  <div class="stat-box">
+    <div class="stat-label">Accuracy</div>
+    <div id="wAcc" class="stat-val">—</div>
+  </div>
+  <div class="stat-box">
+    <div class="stat-label">Play Count</div>
+    <div id="wPlays" class="stat-val">—</div>
+  </div>
+</div>
+
+<div class="recent-title">Recent Plays</div>
+<div id="wRecent" class="play-list"></div>
+
+<script>
+ const API_BASE = 'https://score-anytime-seeker-bug.trycloudflare.com/api';
+  const USERNAME = 'Patzbae';
+  const REFRESH_SEC = 30;
+
+  const GRADES = { XH: 'SS', X: 'SS', SH: 'S+', S: 'S', A: 'A', B: 'B', C: 'C', D: 'D', F: 'F' };
+
+  async function updateWidget() {
+    const statusEl = document.getElementById('wStatus');
+    const nameEl = document.getElementById('wName');
+    try {
+      const uRes = await fetch(`${API_BASE}/user/${encodeURIComponent(USERNAME)}`);
+      const uJson = await uRes.json();
+      if (!uJson.success) throw new Error(uJson.message);
+      const u = uJson.data;
+
+      document.getElementById('wAvatar').src = u.avatar_url || '';
+      nameEl.textContent = u.username;
+      document.getElementById('wRank').innerHTML =
+        `#${(u.statistics?.global_rank || 0).toLocaleString()} <span>#${(u.statistics?.country_rank || 0).toLocaleString()}</span>`;
+      document.getElementById('wPP').textContent = `${Math.round(u.statistics?.pp || 0)}pp`;
+      document.getElementById('wAcc').textContent = `${(u.statistics?.hit_accuracy || 0).toFixed(2)}%`;
+      document.getElementById('wPlays').textContent = (u.statistics?.play_count || 0).toLocaleString();
+
+      const sRes = await fetch(`${API_BASE}/user/${u.id}/scores/recent?limit=3&include_fails=1`);
+      const sJson = await sRes.json();
+      const listEl = document.getElementById('wRecent');
+
+      if (sJson.success && sJson.data.length > 0) {
+        listEl.innerHTML = sJson.data.map(s => `
+          <div class="play-item">
+            <div class="play-grade">${GRADES[s.rank] || s.rank}</div>
+            <div class="play-map">
+              <div class="play-name">${s.beatmapset?.title || '?'}</div>
+              <div class="play-diff">[${s.beatmap?.version || '?'}] ★${(s.beatmap?.difficulty_rating || 0).toFixed(2)}</div>
+            </div>
+            <div class="play-right">
+              <div class="play-pp">${s.pp ? Math.round(s.pp) + 'pp' : '—'}</div>
+              <div class="play-acc">${(s.accuracy * 100).toFixed(2)}%</div>
+            </div>
+          </div>
+        `).join('');
+      } else {
+        listEl.innerHTML = '<div style="color:#666688;text-align:center;padding:8px;">Belum ada play 24 jam terakhir</div>';
+      }
+
+      statusEl.textContent = 'LIVE';
+      statusEl.className = 'badge';
+    } catch (err) {
+      statusEl.textContent = 'OFFLINE';
+      statusEl.className = 'badge offline';
+      nameEl.textContent = 'Err: ' + (err.message || err);
+    }
+  }
+
+  updateWidget();
+  setInterval(updateWidget, REFRESH_SEC * 1000);
+</script>
