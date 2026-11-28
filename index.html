@@ -77,99 +77,130 @@
     <!-- DASHBOARD (tersembunyi sampai ada username) -->
     <div class="dashboard hidden" id="dashboard">
 
-      <!-- ── PROFILE SECTION ── -->
+      <!-- ── PROFILE & MAIN STATS SECTION ── -->
       <section class="profile-section" id="profileSection">
         <div class="profile-card skeleton-parent">
           <div class="profile-banner" id="profileBanner"></div>
-          <div class="profile-body">
-            <div class="profile-avatar-wrap">
-              <img class="profile-avatar" id="profileAvatar" src="" alt="Avatar" />
-              <div class="profile-country" id="profileCountry" title="Country"></div>
-            </div>
-            <div class="profile-info">
-              <div class="profile-name-row">
-                <h1 class="profile-username" id="profileUsername">—</h1>
-                <span class="profile-level" id="profileLevel">Lv. —</span>
-              </div>
-              <div class="profile-rank-row">
-                <span class="profile-rank global" id="profileRankGlobal">
-                  <svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 0l2 6h6l-5 3.5 2 6L8 12l-5 3.5 2-6L0 6h6z"/></svg>
-                  #—
-                </span>
-                <span class="profile-rank country" id="profileRankCountry">
-                  <svg viewBox="0 0 16 16" fill="currentColor"><rect x="2" y="4" width="12" height="8" rx="1"/></svg>
-                  #—
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
 
-        <!-- STATS GRID -->
-        <div class="stats-grid">
-          <div class="stat-card">
-            <div class="stat-label">Performance Points</div>
-            <div class="stat-value pink" id="statPP">—</div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-label">Accuracy</div>
-            <div class="stat-value" id="statAcc">—</div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-label">Play Count</div>
-            <div class="stat-value" id="statPlayCount">—</div>
-          </div>
-          <div class="stat-card" title="Sejak 00:00 waktu lokal">
-            <div class="stat-label">Today Playcount</div>
-            <div class="stat-value" id="statTodayPlays">—</div>
-          </div>
-          <div class="stat-card" title="Sejak 00:00 waktu lokal">
-            <div class="stat-label">Today Accuracy</div>
-            <div class="stat-value" id="statTodayAcc">—</div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-label">Total Hits</div>
-            <div class="stat-value" id="statTotalHits">—</div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-label">Ranked Score</div>
-            <div class="stat-value" id="statRankedScore">—</div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-label">Total Score</div>
-            <div class="stat-value" id="statTotalScore">—</div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-label">Max Combo</div>
-            <div class="stat-value" id="statMaxCombo">—</div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-label">Play Time</div>
-            <div class="stat-value" id="statPlayTime">—</div>
+          <div class="profile-content">
+            <!-- Profile Header -->
+            <div class="profile-body">
+              <div class="profile-avatar-wrap">
+                <img class="profile-avatar" id="profileAvatar" src="" alt="Avatar" />
+              </div>
+              <div class="profile-info">
+                <div class="profile-name-row">
+                  <h1 class="profile-username" id="profileUsername">—</h1>
+                  <span class="profile-level" id="profileLevel">Lv. —</span>
+                </div>
+                <div class="profile-meta-row">
+                  <span class="profile-country" id="profileCountry" title="Country"></span>
+                  <span class="profile-country-name" id="profileCountryName">—</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Hero Highlight Stats -->
+            <div class="hero-stats-grid">
+              <div class="hero-stat">
+                <div class="hero-stat-label">Global Rank</div>
+                <div class="hero-stat-value" id="profileRankGlobal">#—</div>
+              </div>
+              <div class="hero-stat">
+                <div class="hero-stat-label">Country Rank</div>
+                <div class="hero-stat-value pink" id="profileRankCountry">#—</div>
+              </div>
+              <div class="hero-stat">
+                <div class="hero-stat-label">Performance Points</div>
+                <div class="hero-stat-value pink" id="statPP">—</div>
+              </div>
+              <div class="hero-stat">
+                <div class="hero-stat-label">Accuracy</div>
+                <div class="hero-stat-value" id="statAcc">—</div>
+              </div>
+            </div>
+
+            <!-- Integrated Global Rank Chart -->
+            <div class="embedded-chart-block">
+              <div class="embedded-chart-header">
+                <span class="embedded-chart-title">Global Rank</span>
+              </div>
+              <div class="profile-chart-wrap">
+                <canvas id="globalRankChart"></canvas>
+                <div class="chart-empty hidden" id="globalRankChartEmpty">Belum ada data Global Ranking.</div>
+              </div>
+              <div class="chart-footer hidden" id="globalRankChartFooter">
+                <span class="chart-footer-start" id="globalRankStart"></span>
+                <span class="chart-footer-summary" id="globalRankSummary"></span>
+                <span class="chart-footer-end" id="globalRankEnd"></span>
+              </div>
+            </div>
+
+            <!-- Main Stats Bottom Strip -->
+            <div class="main-stats-strip">
+              <div class="strip-stat">
+                <div class="stat-label">Play Count</div>
+                <div class="stat-value" id="statPlayCount">—</div>
+              </div>
+              <div class="strip-stat">
+                <div class="stat-label">Total Hits</div>
+                <div class="stat-value" id="statTotalHits">—</div>
+              </div>
+              <div class="strip-stat">
+                <div class="stat-label">Ranked Score</div>
+                <div class="stat-value" id="statRankedScore">—</div>
+              </div>
+              <div class="strip-stat">
+                <div class="stat-label">Total Score</div>
+                <div class="stat-value" id="statTotalScore">—</div>
+              </div>
+              <div class="strip-stat">
+                <div class="stat-label">Max Combo</div>
+                <div class="stat-value" id="statMaxCombo">—</div>
+              </div>
+              <div class="strip-stat">
+                <div class="stat-label">Play Time</div>
+                <div class="stat-value" id="statPlayTime">—</div>
+              </div>
+            </div>
           </div>
         </div>
       </section>
 
-      <!-- ── PERFORMANCE CHART ── -->
-      <section class="performance-section">
-        <div class="section-header">
-          <h2 class="section-title">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <polyline points="3 17 9 11 13 15 21 7"/>
-              <polyline points="15 7 21 7 21 13"/>
-            </svg>
-            Performance
-          </h2>
-          <select id="chartMetric" class="input-field chart-select" aria-label="Data grafik performa">
-            <option value="globalRank">Global Ranking</option>
-            <option value="todayPlays">Today Playcount</option>
-            <option value="todayAcc">Today Accuracy</option>
-          </select>
-        </div>
-        <div class="chart-card">
-          <div class="chart-wrap">
-            <canvas id="performanceChart"></canvas>
-            <div class="chart-empty hidden" id="chartEmpty">Belum ada data grafik. Data akan muncul setelah polling pertama.</div>
+      <!-- ── DAILY STATS & CHART PANEL ── -->
+      <section class="daily-section" id="dailySection">
+        <div class="daily-card">
+          <div class="daily-header">
+            <div class="daily-stats-row">
+              <div class="daily-stat" title="Sejak 00:00 waktu lokal" data-metric="todayPlays">
+                <div class="stat-label">Today Playcount</div>
+                <div class="stat-value pink" id="statTodayPlays">—</div>
+              </div>
+              <div class="daily-stat" title="Sejak 00:00 waktu lokal" data-metric="todayAcc">
+                <div class="stat-label">Today Accuracy</div>
+                <div class="stat-value" id="statTodayAcc">—</div>
+              </div>
+            </div>
+            <div class="chart-tabs" role="tablist" aria-label="Pilih grafik statistik harian">
+              <button type="button" class="chart-tab active" role="tab" aria-selected="true" data-metric="todayPlays">Today Playcount</button>
+              <button type="button" class="chart-tab" role="tab" aria-selected="false" data-metric="todayAcc">Today Accuracy</button>
+            </div>
+          </div>
+
+          <div class="daily-chart-block">
+            <div class="embedded-chart-header">
+              <span class="embedded-chart-title" id="dailyChartTitle">Today Playcount</span>
+              <span class="embedded-chart-sub">Hari ini · sejak 00:00 waktu lokal</span>
+            </div>
+            <div class="daily-chart-wrap">
+              <canvas id="dailyChart"></canvas>
+              <div class="chart-empty hidden" id="dailyChartEmpty">Belum ada data play hari ini.</div>
+            </div>
+            <div class="chart-footer hidden" id="dailyChartFooter">
+              <span class="chart-footer-start" id="dailyChartStart"></span>
+              <span class="chart-footer-summary" id="dailyChartSummary"></span>
+              <span class="chart-footer-end" id="dailyChartEnd"></span>
+            </div>
           </div>
         </div>
       </section>

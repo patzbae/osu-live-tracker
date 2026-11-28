@@ -21,20 +21,22 @@ const DEFAULT_CONFIG = {
 };
 
 const CHART_METRICS = {
-  globalRank: { label: 'Global Ranking', color: '#ff66aa', fill: 'rgba(255,102,170,0.10)', tick: v => `#${Number(v).toLocaleString('id-ID')}` },
-  todayPlays: { label: 'Today Playcount', color: '#4cdd7a', fill: 'rgba(76,221,122,0.10)', tick: v => Number(v).toLocaleString('id-ID') },
-  todayAcc:   { label: 'Today Accuracy', color: '#7a9fff', fill: 'rgba(122,159,255,0.10)', tick: v => `${Number(v).toFixed(2)}%` }
+  globalRank: { label: 'Global Ranking',  color: '#ff66aa', rgb: '255, 102, 170', tick: v => `#${Number(v).toLocaleString('id-ID')}` },
+  todayPlays: { label: 'Today Playcount', color: '#ff66aa', rgb: '255, 102, 170', tick: v => Number(v).toLocaleString('id-ID') },
+  todayAcc:   { label: 'Today Accuracy',  color: '#7a9fff', rgb: '122, 159, 255', tick: v => `${Number(v).toFixed(2)}%` }
 };
 
 // ── State ────────────────────────────────────────────────────────────────────
-let config        = { ...DEFAULT_CONFIG };
-let pollingTimer  = null;
-let isLoading     = false;
-let knownScoreIds = new Set();   // prevent duplicate entries
-let lastUserData  = null;
-let chartHistory       = [];          // chart points for the current user
-let performanceChart = null;
-let midnightTimer = null;
+let config            = { ...DEFAULT_CONFIG };
+let pollingTimer      = null;
+let isLoading         = false;
+let knownScoreIds     = new Set();   // prevent duplicate entries
+let lastUserData      = null;
+let chartHistory      = [];          // chart points for the current user
+let globalRankChart   = null;
+let dailyChart        = null;
+let activeDailyMetric = 'todayPlays';
+let midnightTimer     = null;
 
 // ── DOM refs ─────────────────────────────────────────────────────────────────
 const $ = id => document.getElementById(id);
@@ -60,6 +62,7 @@ const els = {
   profileRankGlobal: $('profileRankGlobal'),
   profileRankCountry:$('profileRankCountry'),
   profileCountry:    $('profileCountry'),
+  profileCountryName:$('profileCountryName'),
   // Stats
   statPP:            $('statPP'),
   statAcc:           $('statAcc'),
@@ -75,10 +78,20 @@ const els = {
   recentList:        $('recentList'),
   playsCount:        $('playsCount'),
   emptyPlays:        $('emptyPlays'),
-  // Chart
-  chartMetric:       $('chartMetric'),
-  performanceChart:  $('performanceChart'),
-  chartEmpty:        $('chartEmpty'),
+  // Charts
+  globalRankChart:       $('globalRankChart'),
+  globalRankChartEmpty:  $('globalRankChartEmpty'),
+  globalRankChartFooter: $('globalRankChartFooter'),
+  globalRankStart:       $('globalRankStart'),
+  globalRankSummary:     $('globalRankSummary'),
+  globalRankEnd:         $('globalRankEnd'),
+  dailyChart:            $('dailyChart'),
+  dailyChartEmpty:       $('dailyChartEmpty'),
+  dailyChartTitle:       $('dailyChartTitle'),
+  dailyChartFooter:      $('dailyChartFooter'),
+  dailyChartStart:       $('dailyChartStart'),
+  dailyChartSummary:     $('dailyChartSummary'),
+  dailyChartEnd:         $('dailyChartEnd'),
   // Settings
   settingsOverlay:   $('settingsOverlay'),
   settingsPanel:     $('settingsPanel'),
@@ -330,7 +343,7 @@ function renderProfile(user) {
     els.profileBanner.style.backgroundPosition = 'center';
   }
 
-  // Country flag (emoji)
+  // Country flag (emoji) + country name
   const cc = user.country_code || '';
   if (cc) {
     // Convert country code to flag emoji
@@ -339,16 +352,16 @@ function renderProfile(user) {
     ).join('');
     els.profileCountry.textContent = flag;
     els.profileCountry.title = user.country?.name || cc;
+  } else {
+    els.profileCountry.textContent = '';
+    els.profileCountry.title = '';
   }
+  els.profileCountryName.textContent = user.country?.name || cc || '—';
 
   els.profileUsername.textContent = user.username || '—';
   els.profileLevel.textContent    = `Lv. ${Math.floor(user.statistics?.level?.current || 0)}`;
-  els.profileRankGlobal.innerHTML = `
-    <svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 0l2 6h6l-5 3.5 2 6L8 12l-5 3.5 2-6L0 6h6z"/></svg>
-    #${fmtNum(user.statistics?.global_rank)}`;
-  els.profileRankCountry.innerHTML = `
-    <svg viewBox="0 0 16 16" fill="currentColor"><rect x="2" y="4" width="12" height="8" rx="1"/></svg>
-    #${fmtNum(user.statistics?.country_rank)}`;
+  els.profileRankGlobal.textContent  = `#${fmtNum(user.statistics?.global_rank)}`;
+  els.profileRankCountry.textContent = `#${fmtNum(user.statistics?.country_rank)}`;
 
   // Stats
   const s = user.statistics || {};
@@ -374,6 +387,7 @@ function buildPlayCard(score, isNew = false) {
   const card = document.createElement('div');
   card.className = `play-card${rank === 'F' ? ' failed' : ''}${isNew && config.animation ? ' new-score' : ''}`;
   card.dataset.scoreId = score.id || score.created_at;
+  card.dataset.time = String(scoreTimestamp(score));
 
   // Cover background
   const coverUrl = bms.covers?.list || bms.covers?.card || '';
@@ -434,6 +448,31 @@ function escHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
+/** Timestamp used to order plays (newest first); invalid dates sort last */
+function scoreTimestamp(score) {
+  const t = new Date(score.created_at).getTime();
+  return Number.isFinite(t) ? t : 0;
+}
+
+/** Insert a play card so that the newest play always stays on top */
+function insertPlayCard(list, card) {
+  const cards = list.querySelectorAll('.play-card');
+  const time = Number(card.dataset.time);
+
+  for (const existing of cards) {
+    if (Number(existing.dataset.time) < time) {
+      list.insertBefore(card, existing);
+      return;
+    }
+  }
+
+  // Older than every card: place after the last card (or before the empty state)
+  const last = cards[cards.length - 1];
+  if (last) list.insertBefore(card, last.nextSibling);
+  else if (els.emptyPlays.parentNode === list) list.insertBefore(card, els.emptyPlays);
+  else list.appendChild(card);
+}
+
 // ════════════════════════════════════════════════════════════════
 // RENDER: RECENT SCORES
 // ════════════════════════════════════════════════════════════════
@@ -453,41 +492,30 @@ function renderScores(scores, isRefresh = false) {
 
   els.emptyPlays.classList.add('hidden');
 
-  const newScores = scores.filter(score => {
-    const scoreId = String(score.id || score.created_at);
-    return !knownScoreIds.has(scoreId);
-  });
+  // Newest first, independent of the order the API returned
+  const newScores = [...scores]
+    .sort((a, b) => scoreTimestamp(b) - scoreTimestamp(a))
+    .filter(score => {
+      const scoreId = String(score.id || score.created_at);
+      return !knownScoreIds.has(scoreId);
+    });
 
   if (newScores.length === 0) {
     els.playsCount.textContent = `${knownScoreIds.size} plays`;
     return;
   }
 
-  const currentFirstCard = (list.firstChild && list.firstChild !== els.emptyPlays)
-    ? list.firstChild
-    : null;
-
   newScores.forEach(score => {
     const scoreId = String(score.id || score.created_at);
     knownScoreIds.add(scoreId);
-
-    const card = buildPlayCard(score, isRefresh);
-
-    if (currentFirstCard) {
-      list.insertBefore(card, currentFirstCard);
-    } else {
-      list.appendChild(card);
-    }
+    insertPlayCard(list, buildPlayCard(score, isRefresh));
   });
 
-  while (list.children.length > config.limit * 2) {
-    const last = list.lastChild;
-    if (last && last !== els.emptyPlays) {
-      knownScoreIds.delete(String(last.dataset.scoreId));
-      list.removeChild(last);
-    } else {
-      break;
-    }
+  // Trim oldest cards (ignore the empty-state node)
+  const cards = list.querySelectorAll('.play-card');
+  for (let i = cards.length - 1; i >= config.limit * 2; i--) {
+    knownScoreIds.delete(String(cards[i].dataset.scoreId));
+    cards[i].remove();
   }
 
   els.playsCount.textContent = `${knownScoreIds.size} plays`;
@@ -545,17 +573,21 @@ function addHistoryPoint(globalRank, today) {
   renderChart();
 }
 
-function initChart() {
-  if (typeof Chart === 'undefined') {
-    els.chartEmpty.textContent = 'Chart.js gagal dimuat. Periksa koneksi internet.';
-    els.chartEmpty.classList.remove('hidden');
-    return;
-  }
+/** Gradient area fill that fades out towards the bottom of the plot */
+function areaGradient(rgb) {
+  return ctx => {
+    const { chart } = ctx;
+    const { ctx: c, chartArea } = chart;
+    if (!chartArea) return 'transparent';
+    const g = c.createLinearGradient(0, chartArea.top, 0, chartArea.bottom);
+    g.addColorStop(0, `rgba(${rgb}, 0.28)`);
+    g.addColorStop(1, `rgba(${rgb}, 0)`);
+    return g;
+  };
+}
 
-  Chart.defaults.font.family = "'Inter', sans-serif";
-  Chart.defaults.font.size = 11;
-
-  performanceChart = new Chart(els.performanceChart, {
+function buildLineChart(canvas) {
+  return new Chart(canvas, {
     type: 'line',
     data: {
       labels: [],
@@ -563,9 +595,10 @@ function initChart() {
         label: '',
         data: [],
         borderWidth: 2,
-        pointRadius: 2,
+        pointRadius: 0,
         pointHoverRadius: 4,
-        tension: 0.25,
+        pointHoverBorderWidth: 0,
+        tension: 0.22,
         fill: true
       }]
     },
@@ -573,6 +606,9 @@ function initChart() {
       responsive: true,
       maintainAspectRatio: false,
       animation: false,
+      layout: {
+        padding: { top: 8, bottom: 6, left: 4, right: 4 }
+      },
       interaction: { mode: 'index', intersect: false },
       plugins: {
         legend: { display: false },
@@ -582,69 +618,158 @@ function initChart() {
           borderWidth: 1,
           titleColor: '#e8e8f0',
           bodyColor: '#7777aa',
-          callbacks: {
-            label: ctx => {
-              const metric = els.chartMetric.value;
-              const v = ctx.parsed.y;
-              if (metric === 'globalRank') return `Global rank: #${Number(v).toLocaleString('id-ID')}`;
-              if (metric === 'todayAcc') return `Accuracy: ${Number(v).toFixed(2)}%`;
-              return `Plays: ${Number(v).toLocaleString('id-ID')}`;
-            }
-          }
+          displayColors: false,
+          callbacks: { label: () => '' }
         }
       },
       scales: {
         x: {
-          grid: { color: 'rgba(255,255,255,0.04)' },
-          ticks: { color: '#7777aa', maxTicksLimit: 8, maxRotation: 0, autoSkip: true }
+          display: false
         },
         y: {
-          grid: { color: 'rgba(255,255,255,0.06)' },
-          ticks: { color: '#7777aa' }
+          display: false,
+          grace: '14%'
         }
       }
     }
   });
+}
+
+/** Apply a metric's points, colours and axis config to a chart instance */
+function applyChartData(chart, metric, points, { includeDate = false } = {}) {
+  const meta = CHART_METRICS[metric] || CHART_METRICS.globalRank;
+  const dataset = chart.data.datasets[0];
+
+  chart.data.labels = points.map(p => chartTimeLabel(p.t, includeDate));
+  dataset.data = points.map(p => p[metric]);
+  dataset.label = meta.label;
+  dataset.borderColor = meta.color;
+  dataset.backgroundColor = areaGradient(meta.rgb);
+  dataset.pointBackgroundColor = meta.color;
+  dataset.pointRadius = points.length === 1 ? 4 : 0;
+
+  const y = chart.options.scales.y;
+  y.reverse = metric === 'globalRank';
+  y.beginAtZero = metric === 'todayPlays';
+
+  chart.options.plugins.tooltip.callbacks.label = ctx => {
+    const v = ctx.parsed.y;
+    if (metric === 'globalRank') return `Global rank: #${Number(v).toLocaleString('id-ID')}`;
+    if (metric === 'todayAcc') return `Accuracy: ${Number(v).toFixed(2)}%`;
+    return `Plays: ${Number(v).toLocaleString('id-ID')}`;
+  };
+
+  chart.update();
+}
+
+function updateChartFooter({ footer, start, summary, end }, metric, points, includeDate) {
+  if (!footer) return;
+  if (!points || points.length === 0) {
+    footer.classList.add('hidden');
+    start.textContent = '';
+    summary.textContent = '';
+    end.textContent = '';
+    return;
+  }
+
+  footer.classList.remove('hidden');
+  start.textContent = chartTimeLabel(points[0].t, includeDate);
+  end.textContent = points.length > 1 ? chartTimeLabel(points[points.length - 1].t, includeDate) : '';
+
+  const values = points.map(p => Number(p[metric])).filter(Number.isFinite);
+  if (values.length === 0) {
+    summary.textContent = '';
+    return;
+  }
+
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+
+  if (metric === 'globalRank') {
+    summary.textContent = min === max
+      ? `rank #${fmtNum(min)}`
+      : `terbaik #${fmtNum(min)} · terburuk #${fmtNum(max)}`;
+  } else if (metric === 'todayAcc') {
+    summary.textContent = min === max
+      ? `${min.toFixed(2)}%`
+      : `min ${min.toFixed(2)}% · maks ${max.toFixed(2)}%`;
+  } else {
+    summary.textContent = min === max
+      ? `${fmtNum(max)} plays`
+      : `min ${fmtNum(min)} · maks ${fmtNum(max)} plays`;
+  }
+}
+
+function initCharts() {
+  if (typeof Chart === 'undefined') {
+    els.globalRankChartEmpty.textContent = 'Chart.js gagal dimuat. Periksa koneksi internet.';
+    els.globalRankChartEmpty.classList.remove('hidden');
+    els.dailyChartEmpty.classList.add('hidden');
+    return;
+  }
+
+  Chart.defaults.font.family = "'Inter', sans-serif";
+  Chart.defaults.font.size = 10;
+
+  globalRankChart = buildLineChart(els.globalRankChart);
+  dailyChart      = buildLineChart(els.dailyChart);
 
   renderChart();
 }
 
+/** Renders the embedded Global Rank chart + the selected daily chart */
 function renderChart() {
-  if (!performanceChart) return;
-
-  const metric = els.chartMetric.value;
-  const meta = CHART_METRICS[metric] || CHART_METRICS.globalRank;
-  let points = chartHistory;
-
-  if (metric !== 'globalRank') points = points.filter(p => p.date === localDateKey());
-  if (metric === 'globalRank') points = points.filter(p => p.globalRank != null);
-  if (metric === 'todayAcc') points = points.filter(p => p.todayAcc != null);
-
-  const dataset = performanceChart.data.datasets[0];
-  performanceChart.data.labels = points.map(p => chartTimeLabel(p.t, metric === 'globalRank'));
-  dataset.data = points.map(p => metric === 'globalRank' ? p.globalRank : metric === 'todayPlays' ? p.todayPlays : p.todayAcc);
-  dataset.label = meta.label;
-  dataset.borderColor = meta.color;
-  dataset.backgroundColor = meta.fill;
-  dataset.pointBackgroundColor = meta.color;
-  dataset.pointRadius = points.length > 60 ? 0 : 2;
-
-  const y = performanceChart.options.scales.y;
-  y.reverse = metric === 'globalRank';
-  y.beginAtZero = metric !== 'globalRank';
-  y.suggestedMin = metric === 'todayAcc' ? 0 : undefined;
-  y.suggestedMax = metric === 'todayAcc' ? 100 : undefined;
-  y.ticks.callback = meta.tick;
-
-  performanceChart.update();
-  if (points.length === 0) {
-    els.chartEmpty.textContent = metric === 'globalRank'
-      ? 'Belum ada data Global Ranking.'
-      : metric === 'todayPlays'
-        ? 'Belum ada data play hari ini.'
-        : 'Belum ada data accuracy hari ini.';
+  if (globalRankChart) {
+    const rankPoints = chartHistory.filter(p => p.globalRank != null);
+    applyChartData(globalRankChart, 'globalRank', rankPoints, { includeDate: true });
+    els.globalRankChartEmpty.classList.toggle('hidden', rankPoints.length > 0);
+    updateChartFooter({
+      footer: els.globalRankChartFooter,
+      start: els.globalRankStart,
+      summary: els.globalRankSummary,
+      end: els.globalRankEnd
+    }, 'globalRank', rankPoints, true);
   }
-  els.chartEmpty.classList.toggle('hidden', points.length > 0);
+
+  renderDailyChart();
+}
+
+function renderDailyChart() {
+  if (!dailyChart) return;
+
+  const metric = activeDailyMetric;
+  const points = chartHistory.filter(p =>
+    p.date === localDateKey() && (metric === 'todayAcc' ? p.todayAcc != null : p.todayPlays != null)
+  );
+
+  applyChartData(dailyChart, metric, points);
+
+  els.dailyChartTitle.textContent = CHART_METRICS[metric].label;
+  els.dailyChartEmpty.textContent = metric === 'todayPlays'
+    ? 'Belum ada data play hari ini.'
+    : 'Belum ada data accuracy hari ini.';
+  els.dailyChartEmpty.classList.toggle('hidden', points.length > 0);
+  updateChartFooter({
+    footer: els.dailyChartFooter,
+    start: els.dailyChartStart,
+    summary: els.dailyChartSummary,
+    end: els.dailyChartEnd
+  }, metric, points, false);
+}
+
+function setDailyMetric(metric) {
+  activeDailyMetric = metric === 'todayAcc' ? 'todayAcc' : 'todayPlays';
+
+  document.querySelectorAll('.chart-tab').forEach(tab => {
+    const on = tab.dataset.metric === activeDailyMetric;
+    tab.classList.toggle('active', on);
+    tab.setAttribute('aria-selected', String(on));
+  });
+  document.querySelectorAll('.daily-stat').forEach(stat => {
+    stat.classList.toggle('is-active', stat.dataset.metric === activeDailyMetric);
+  });
+
+  renderDailyChart();
 }
 
 function scheduleMidnightReset() {
@@ -800,8 +925,13 @@ function bindEvents() {
   // Refresh
   els.refreshBtn.addEventListener('click', () => refresh(false));
 
-  // Chart metric
-  els.chartMetric.addEventListener('change', renderChart);
+  // Chart metric tabs (daily stats panel)
+  document.querySelectorAll('.chart-tab').forEach(tab => {
+    tab.addEventListener('click', () => setDailyMetric(tab.dataset.metric));
+  });
+  document.querySelectorAll('.daily-stat').forEach(stat => {
+    stat.addEventListener('click', () => setDailyMetric(stat.dataset.metric));
+  });
 
   // Error banner close
   els.closeError.addEventListener('click', hideError);
@@ -887,7 +1017,8 @@ async function init() {
   loadConfig();
   applyConfigToUI();
   chartHistory = loadHistoryFor(config.username);
-  initChart();
+  initCharts();
+  setDailyMetric(activeDailyMetric);
   bindEvents();
   scheduleMidnightReset();
 
