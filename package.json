@@ -4,9 +4,9 @@
   "description": "Dashboard pribadi untuk memantau statistik akun osu! secara live",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js",
-    "dev": "node server.js"
-  },
+  "start": "node server.js",
+  "build": "echo \"No build step required\""
+},
   "dependencies": {
     "express": "^4.18.2",
     "node-fetch": "^2.7.0",
