@@ -5,7 +5,7 @@
 'use strict';
 
 // ── Constants ────────────────────────────────────────────────────────────────
-const API_BASE = 'http://localhost:3000/api';
+const API_BASE = '/api';
 const LS_KEY   = 'osu_tracker_config';
 const HISTORY_KEY_PREFIX = 'osu_tracker_history_';
 const HISTORY_LIMIT = 1000;
