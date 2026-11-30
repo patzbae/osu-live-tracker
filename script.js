@@ -22,8 +22,8 @@ const DEFAULT_CONFIG = {
 
 const CHART_METRICS = {
   globalRank: { label: 'Global Ranking',  color: '#ff66aa', rgb: '255, 102, 170', tick: v => `#${Number(v).toLocaleString('id-ID')}` },
-  todayPlays: { label: 'Today Playcount', color: '#ff66aa', rgb: '255, 102, 170', tick: v => Number(v).toLocaleString('id-ID') },
-  todayAcc:   { label: 'Today Accuracy',  color: '#7a9fff', rgb: '122, 159, 255', tick: v => `${Number(v).toFixed(2)}%` }
+  todayPlays: { label: "Today's Playcount", color: '#ff66aa', rgb: '255, 102, 170', tick: v => Number(v).toLocaleString('id-ID') },
+  todayAcc:   { label: "Today's Accuracy",  color: '#7a9fff', rgb: '122, 159, 255', tick: v => `${Number(v).toFixed(2)}%` }
 };
 
 // ── State ────────────────────────────────────────────────────────────────────
